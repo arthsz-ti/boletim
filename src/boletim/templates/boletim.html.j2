@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Boletim {{ b.periodo.rotulo }} · {{ loja }}</title>
+<style>
+  :root { --azul: #1d4e89; --texto: #1f2933; --suave: #616e7c; --borda: #e4e7eb; --fundo: #f5f7fa;
+          --verde: #2f855a; --vermelho: #c53030; --laranja: #e07a1f; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fundo); color: var(--texto);
+         font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .pagina { max-width: 980px; margin: 0 auto; padding: 28px 24px 48px; }
+  header { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px;
+           border-bottom: 3px solid var(--azul); padding-bottom: 14px; }
+  header h1 { margin: 0; font-size: 24px; color: var(--azul); }
+  header p { margin: 2px 0 0; color: var(--suave); }
+  nav a { color: var(--azul); text-decoration: none; font-size: 14px; margin-left: 12px; }
+  nav a:hover { text-decoration: underline; }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 22px 0; }
+  .kpi { background: #fff; border: 1px solid var(--borda); border-radius: 10px; padding: 12px 14px; }
+  .kpi span { color: var(--suave); font-size: 13px; }
+  .kpi b { display: block; font-size: 22px; letter-spacing: -.3px; }
+  .sobe { color: var(--verde); } .desce { color: var(--vermelho); }
+  .var { font-size: 13px; font-weight: 600; }
+  .resumo { background: #fff; border-left: 4px solid var(--azul); border-radius: 0 10px 10px 0;
+            padding: 14px 18px; margin-bottom: 8px; }
+  .resumo h2 { margin: 0 0 6px; font-size: 16px; }
+  .resumo ul { margin: 0; padding-left: 18px; }
+  .resumo li { margin: 3px 0; }
+  h2 { font-size: 17px; margin: 28px 0 10px; }
+  h2 small { color: var(--suave); font-weight: 400; font-size: 13px; margin-left: 6px; }
+  .cartao { background: #fff; border: 1px solid var(--borda); border-radius: 10px; padding: 14px; }
+  .cartao svg { width: 100%; height: auto; }
+  .duas { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { padding: 7px 8px; border-bottom: 1px solid var(--borda); text-align: left; }
+  th { color: var(--suave); font-size: 12px; text-transform: uppercase; letter-spacing: .4px; }
+  td.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .classe { display: inline-block; width: 22px; text-align: center; border-radius: 4px;
+            color: #fff; font-weight: 700; font-size: 12px; background: var(--azul); }
+  .alerta { background: #fff8eb; border: 1px solid #f7d9a8; }
+  footer { margin-top: 36px; color: var(--suave); font-size: 13px; }
+  @media (max-width: 760px) { .kpis { grid-template-columns: 1fr 1fr; } .duas { grid-template-columns: 1fr; } }
+  @media print { body { background: #fff; } nav { display: none; } .pagina { padding: 0; }
+                 .cartao, .kpi { break-inside: avoid; } }
+</style>
+</head>
+<body>
+<div class="pagina">
+  <header>
+    <div>
+      <h1>Boletim semanal · {{ loja }}</h1>
+      <p>Semana {{ b.periodo.rotulo[-2:] }} · {{ b.periodo.inicio.strftime("%d/%m") }} a {{ b.periodo.fim.strftime("%d/%m/%Y") }}</p>
+    </div>
+    <nav>
+      {% if anterior %}<a href="{{ anterior }}.html">← semana anterior</a>{% endif %}
+      <a href="index.html">todas as semanas</a>
+      <a href="{{ b.periodo.rotulo }}.xlsx">baixar Excel</a>
+    </nav>
+  </header>
+
+  {% macro seta(v) -%}
+    {%- if v is none -%}<span class="var">–</span>
+    {%- elif v >= 0 -%}<span class="var sobe">▲ {{ pct(v, false) }}</span>
+    {%- else -%}<span class="var desce">▼ {{ pct(-v, false) }}</span>{%- endif -%}
+  {%- endmacro %}
+
+  <section class="kpis">
+    <div class="kpi"><span>Faturamento</span><b>{{ brl(b.kpis.faturamento) }}</b>{{ seta(b.variacao("faturamento")) }}</div>
+    <div class="kpi"><span>Cupons</span><b>{{ "{:,}".format(b.kpis.cupons).replace(",", ".") }}</b>{{ seta(b.variacao("cupons")) }}</div>
+    <div class="kpi"><span>Ticket médio</span><b>{{ brl(b.kpis.ticket_medio) }}</b>{{ seta(b.variacao("ticket_medio")) }}</div>
+    <div class="kpi"><span>Itens por cupom</span><b>{{ "%.2f"|format(b.kpis.itens_por_cupom)|replace(".", ",") }}</b>{{ seta(b.variacao("itens_por_cupom")) }}</div>
+  </section>
+
+  <section class="resumo">
+    <h2>Resumo da semana</h2>
+    <ul>{% for f in b.resumo %}<li>{{ f }}</li>{% endfor %}</ul>
+  </section>
+
+  <h2>Faturamento diário <small>últimas 8 semanas · semana atual em destaque</small></h2>
+  <div class="cartao">{{ g.diario|safe }}</div>
+
+  <div class="duas">
+    <div>
+      <h2>Categorias <small>esta semana × anterior</small></h2>
+      <div class="cartao">{{ g.categorias|safe }}</div>
+    </div>
+    <div>
+      <h2>Curva ABC <small>{{ classe_a }} produtos fazem 80%</small></h2>
+      <div class="cartao">{{ g.abc|safe }}</div>
+    </div>
+  </div>
+
+  <h2>Quando a loja vende <small>faturamento por dia e hora</small></h2>
+  <div class="cartao">{{ g.calor|safe }}</div>
+
+  {% if not b.rupturas.empty %}
+  <h2>Possíveis faltas na prateleira <small>produtos regulares que pararam de vender</small></h2>
+  <div class="cartao alerta">
+    <table>
+      <thead><tr><th>Produto</th><th class="n">Dias seguidos sem venda</th><th class="n">A partir de</th><th class="n">Perda estimada</th></tr></thead>
+      <tbody>
+      {% for r in b.rupturas.itertuples() %}
+        <tr><td>{{ r.produto }}</td><td class="n">{{ r.dias_sem_venda }}</td>
+            <td class="n">{{ r.inicio.strftime("%d/%m") }}</td><td class="n">{{ brl(r.perda_estimada) }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+
+  <div class="duas">
+    <div>
+      <h2>Top 10 produtos</h2>
+      <div class="cartao">
+        <table>
+          <thead><tr><th></th><th>Produto</th><th class="n">Faturamento</th><th class="n">%</th></tr></thead>
+          <tbody>
+          {% for p in b.abc.head(10).itertuples() %}
+            <tr><td><span class="classe">{{ p.classe }}</span></td><td>{{ p.produto }}</td>
+                <td class="n">{{ brl(p.faturamento) }}</td><td class="n">{{ pct(p.participacao, false) }}</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div>
+      <h2>Quem mais mudou <small>em R$, contra a semana anterior</small></h2>
+      <div class="cartao">
+        <table>
+          <tbody>
+          {% for p in b.subiram.itertuples() %}
+            <tr><td>{{ p.produto }}</td><td class="n sobe">+{{ brl(p.diferenca) }}</td><td class="n">{{ pct(p.variacao) }}</td></tr>
+          {% endfor %}
+          {% for p in b.cairam.itertuples() %}
+            <tr><td>{{ p.produto }}</td><td class="n desce">−{{ brl(-p.diferenca) }}</td><td class="n">{{ pct(p.variacao) }}</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    Gerado automaticamente em {{ gerado_em }}. Loja e dados fictícios, para demonstração.
+  </footer>
+</div>
+</body>
+</html>
